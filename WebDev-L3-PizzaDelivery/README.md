@@ -45,3 +45,11 @@ Copy `server/.env.example` to `server/.env` and replace the placeholders.
 ## Submission media
 
 Place application screenshots in `screenshots/`. The repository folder follows the required `OIBSIP/WebDev-L3-PizzaDelivery/` naming format.
+
+## Image credits
+
+The menu photography is stored locally under `client/public/images/` and sourced from Wikimedia Commons:
+
+- `margherita.jpg`: Wikimedia Commons, "Eq it-na pizza-margherita sep2005"
+- `hot-honey.jpg`: Wikimedia Commons, "L&B Spumoni Gardens pizza"
+- `garden.jpg`: Wikimedia Commons, "Pizza basil"

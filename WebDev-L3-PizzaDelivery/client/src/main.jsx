@@ -153,14 +153,14 @@ function App() {
               <button className="primary" onClick={() => setView("builder")}>Build your pizza <span>→</span></button>
             </div>
             <div className="pizza-visual" aria-label="Fresh wood-fired pizza">
-              <div className="pizza"><span className="basil b1">◆</span><span className="basil b2">◆</span><span className="basil b3">◆</span><span className="pepper p1"></span><span className="pepper p2"></span><span className="pepper p3"></span></div>
+              <img className="hero-photo" src="/images/margherita.jpg" alt="Fresh Margherita pizza" />
             </div>
           </section>
           <section className="menu-section">
             <div className="section-heading"><p>THE HOUSE MENU</p><h2>What we're firing tonight</h2></div>
             <div className="cards">
               {menu.map((pizza, i) => <article className="card" key={pizza.id}>
-                <div className={`card-pizza c${i}`}><div className="mini-pizza"></div></div>
+                <div className={`card-pizza c${i}`} style={{ backgroundImage: `url('/images/${["margherita", "hot-honey", "garden"][i]}.jpg')` }} />
                 <div className="card-copy"><h3>{pizza.name}</h3><p>{pizza.description}</p><div><strong>${pizza.price}</strong><button onClick={() => placeOrder(pizza)}>Add <span>+</span></button></div></div>
               </article>)}
             </div>
