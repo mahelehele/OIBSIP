@@ -121,6 +121,17 @@ app.post("/api/auth/register", async (req, res) => {
   users.push(user);
   if (mongoose.connection.readyState === 1) await MongoUser.create({ externalId: user.id, name: user.name, email: user.email, passwordHash: user.passwordHash, isAdmin: false, isVerified: false }).catch(() => undefined);
   verificationTokens.set(user.id, crypto.randomBytes(32).toString("hex"));
+  if (process.env.ADMIN_EMAIL && process.env.SMTP_HOST) {
+    try {
+      const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+      await transporter.sendMail({
+        from: process.env.SMTP_USER,
+        to: user.email,
+        subject: "Verify your Forno account",
+        text: `Verify this account: ${req.protocol}://${req.get("host")}/api/auth/verify/${verificationTokens.get(user.id)}`,
+      });
+    } catch (error) { console.warn("Verification email failed:", error.message); }
+  }
   const token = jwt.sign({ id: user.id, name: user.name, email: user.email, isAdmin: false }, JWT_SECRET, { expiresIn: "7d" });
   res.status(201).json({ token, user: { id: user.id, name: user.name, email: user.email, isAdmin: false } });
 });
@@ -143,12 +154,23 @@ app.get("/api/auth/verify/:token", (req, res) => {
   res.send("Email verified successfully. You can now use your Forno account.");
 });
 
-app.post("/api/auth/forgot-password", (req, res) => {
+app.post("/api/auth/forgot-password", async (req, res) => {
   const email = req.body.email?.toLowerCase();
   const user = users.find((item) => item.email === email);
   if (user) {
     const token = crypto.randomBytes(32).toString("hex");
     resetTokens.set(token, { userId: user.id, expiresAt: Date.now() + 30 * 60 * 1000 });
+    if (process.env.ADMIN_EMAIL && process.env.SMTP_HOST) {
+      try {
+        const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+        await transporter.sendMail({
+          from: process.env.SMTP_USER,
+          to: user.email,
+          subject: "Reset your Forno password",
+          text: `Reset your password using this demo token within 30 minutes: ${token}`,
+        });
+      } catch (error) { console.warn("Password reset email failed:", error.message); }
+    }
   }
   res.json({ message: "If an account exists, password reset instructions have been sent." });
 });
