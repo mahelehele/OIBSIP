@@ -47,6 +47,8 @@ const orderSchema = new mongoose.Schema({
   userId: String,
   customerName: String,
   custom: mongoose.Schema.Types.Mixed,
+  items: mongoose.Schema.Types.Mixed,
+  delivery: mongoose.Schema.Types.Mixed,
   total: Number,
   status: String,
   createdAt: { type: Date, default: Date.now },
@@ -78,7 +80,7 @@ if (process.env.MONGODB_URI) {
     ]);
     if (storedUsers.length) users.splice(0, users.length, ...storedUsers.map((user) => ({ id: user.externalId, name: user.name, email: user.email, passwordHash: user.passwordHash, isAdmin: user.isAdmin, isVerified: user.isVerified })));
     else await Promise.all(users.map((user) => MongoUser.updateOne({ externalId: user.id }, { externalId: user.id, name: user.name, email: user.email, passwordHash: user.passwordHash, isAdmin: user.isAdmin, isVerified: user.isVerified }, { upsert: true })));
-    if (storedOrders.length) orders.splice(0, orders.length, ...storedOrders.map((order) => ({ id: order.externalId, userId: order.userId, customerName: order.customerName, custom: order.custom, total: order.total, status: order.status, createdAt: order.createdAt })));
+    if (storedOrders.length) orders.splice(0, orders.length, ...storedOrders.map((order) => ({ id: order.externalId, userId: order.userId, customerName: order.customerName, custom: order.custom, items: order.items, delivery: order.delivery, total: order.total, status: order.status, createdAt: order.createdAt })));
     if (storedInventory.length) inventory.splice(0, inventory.length, ...storedInventory.map((item) => ({ id: item.externalId, category: item.category, name: item.name, quantity: item.quantity })));
     else await MongoInventory.insertMany(inventory.map((item) => ({ externalId: item.id, category: item.category, name: item.name, quantity: item.quantity })));
   }).catch((error) => console.warn("MongoDB unavailable; using in-memory storage:", error.message));
@@ -207,6 +209,24 @@ app.get("/api/orders", auth(), (req, res) => {
   res.json(orders.filter((order) => order.userId === req.user.id));
 });
 
+app.get("/api/analytics", auth(), (req, res) => {
+  if (!req.user.isAdmin) return res.status(403).json({ message: "Admin access required" });
+  const delivered = orders.filter((order) => order.status === "Sent to Delivery");
+  const revenue = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const statusCounts = ["Order Received", "In Kitchen", "Sent to Delivery"].map((status) => ({
+    status,
+    count: orders.filter((order) => order.status === status).length,
+  }));
+  res.json({
+    revenue,
+    orderCount: orders.length,
+    deliveredCount: delivered.length,
+    averageOrder: orders.length ? revenue / orders.length : 0,
+    statusCounts,
+    lowStockCount: inventory.filter((item) => item.quantity < LOW_STOCK_THRESHOLD).length,
+  });
+});
+
 app.post("/api/payments/create", auth(), async (req, res) => {
   if (req.user.isAdmin) return res.status(403).json({ message: "Admins cannot create customer payments" });
   const amount = Math.round((Number(req.body.amount) || 2650) * 100);
@@ -238,12 +258,12 @@ app.post("/api/payments/verify", auth(), (req, res) => {
 
 app.post("/api/orders", auth(), (req, res) => {
   if (req.user.isAdmin) return res.status(403).json({ message: "Admins cannot place customer orders" });
-  const order = { id: `FOR-${Date.now()}`, userId: req.user.id, customerName: req.user.name, custom: req.body.custom, total: req.body.total || 26.5, status: "Order Received", createdAt: new Date().toISOString() };
+  const order = { id: `FOR-${Date.now()}`, userId: req.user.id, customerName: req.user.name, custom: req.body.custom, items: req.body.items || [], delivery: req.body.delivery || {}, total: req.body.total || 26.5, status: "Order Received", createdAt: new Date().toISOString() };
   orders.unshift(order);
   inventory = inventory.map((item) => item.quantity > 0 ? { ...item, quantity: item.quantity - 1 } : item);
   if (mongoose.connection.readyState === 1) {
     Promise.all([
-      MongoOrder.create({ externalId: order.id, userId: order.userId, customerName: order.customerName, custom: order.custom, total: order.total, status: order.status, createdAt: order.createdAt }),
+      MongoOrder.create({ externalId: order.id, userId: order.userId, customerName: order.customerName, custom: order.custom, items: order.items, delivery: order.delivery, total: order.total, status: order.status, createdAt: order.createdAt }),
       ...inventory.map((item) => MongoInventory.updateOne({ externalId: item.id }, { category: item.category, name: item.name, quantity: item.quantity }, { upsert: true })),
     ]).catch((error) => console.warn("MongoDB write failed:", error.message));
   }

@@ -14,6 +14,11 @@ An OIBSIP Level 3 Web Development project with a React user interface and Expres
 - Hourly low-stock alerts with Nodemailer and a configurable threshold
 - MongoDB persistence when a connection string is configured
 - Responsive desktop and mobile design
+- Searchable and category-filtered pizza menu
+- Saved pizzas with persistent favorites
+- Shopping cart, delivery address, kitchen notes, and tip selection
+- Dynamic custom-pizza pricing
+- Live kitchen status tracking and admin revenue analytics
 
 ## Run locally
 
